@@ -632,6 +632,81 @@ export const PackedFragmentLoader = ImageFragmentLoader;
 /**
  * Khởi tạo HLS player tối ưu khởi động nhanh (TTFF thấp), tua mượt với --seg/--kf và tự phục hồi lỗi.
  */
+// export function attachImageHlsPlayer(
+//   video: HTMLVideoElement,
+//   srcUrl: string,
+//   extraConfig?: Partial<HlsConfig>,
+// ): Hls {
+//   video.disableRemotePlayback = true;
+//   video.playsInline = true;
+
+//   if (!Hls.isSupported()) {
+//     throw new Error("Trình duyệt không hỗ trợ MSE/ManagedMediaSource.");
+//   }
+
+//   const hls = new Hls({
+//     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+//     fLoader: ImageFragmentLoader as any,
+//     preferManagedMediaSource: true,
+//     enableWorker: true,
+//     progressive: false,
+//     lowLatencyMode: false,
+//     startLevel: -1,
+//     capLevelToPlayerSize: true,
+//     startFragPrefetch: true,
+//     maxBufferLength: 16,
+//     maxMaxBufferLength: 32,
+//     backBufferLength: 30,
+//     maxBufferHole: 0.3,
+//     maxFragLookUpTolerance: 0.2,
+//     highBufferWatchdogPeriod: 1,
+//     nudgeOffset: 0.1,
+//     nudgeMaxRetry: 5,
+//     fragLoadingMaxRetry: 4,
+//     fragLoadingRetryDelay: 300,
+//     ...extraConfig,
+//   });
+
+//   let mediaRecoveryAt = 0;
+//   let networkRetries = 0;
+
+//   hls.on(Hls.Events.MANIFEST_PARSED, () => {
+//     networkRetries = 0;
+//   });
+
+//   hls.on(Hls.Events.ERROR, (_event, data) => {
+//     if (!data.fatal) return;
+
+//     if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
+//       networkRetries++;
+//       hls.startLoad();
+//       return;
+//     }
+
+//     if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+//       const now = performance.now();
+//       if (now - mediaRecoveryAt > 3000) {
+//         mediaRecoveryAt = now;
+//         hls.recoverMediaError();
+//         return;
+//       }
+//     }
+
+//     console.error("[HLS fatal]", {
+//       type: data.type,
+//       details: data.details,
+//       url: data.frag?.url ?? data.context?.url,
+//       error: data.error?.message,
+//     });
+//   });
+
+//   hls.loadSource(srcUrl);
+//   hls.attachMedia(video);
+//   return hls;
+// }
+
+const PHOTOS_ORIGIN = "https://photos.tnflow.shop";
+
 export function attachImageHlsPlayer(
   video: HTMLVideoElement,
   srcUrl: string,
@@ -647,6 +722,11 @@ export function attachImageHlsPlayer(
   const hls = new Hls({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     fLoader: ImageFragmentLoader as any,
+    xhrSetup(xhr, url) {
+      if (url.startsWith(PHOTOS_ORIGIN)) {
+        xhr.withCredentials = true;
+      }
+    },
     preferManagedMediaSource: true,
     enableWorker: true,
     progressive: false,
@@ -679,6 +759,19 @@ export function attachImageHlsPlayer(
 
     if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
       networkRetries++;
+      const status = data.response?.code;
+      const ensure = (
+        window as { __ensureClearance?: (force?: boolean) => Promise<unknown> }
+      ).__ensureClearance;
+
+      // Khi WAF chặn cross-origin XHR (403 không có CORS), xhr.status sẽ là 0 hoặc 403
+      if ((status === 403 || status === 0) && ensure) {
+        ensure(true)
+          .then(() => hls.startLoad())
+          .catch((err) => console.error("[Turnstile refresh]", err));
+        return;
+      }
+
       hls.startLoad();
       return;
     }

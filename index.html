@@ -5,56 +5,76 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>vite</title>
+    <script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+      async
+      defer
+    ></script>
   </head>
   <body>
     <div id="root"></div>
+    <div id="cf-turnstile-box"></div>
+
+    <script>
+      (() => {
+        const SITE_KEY = "0x4AAAAAAHDmhDXNszX2c_CB";
+        let widgetId = null;
+        let inflight = null;
+        let cleared = false;
+        let resolveCurrent = null;
+        let rejectCurrent = null;
+
+        window.__ensureClearance = function (force = false) {
+          if (cleared && !force) return Promise.resolve();
+          if (inflight) return inflight;
+
+          inflight = new Promise((resolve, reject) => {
+            resolveCurrent = resolve;
+            rejectCurrent = reject;
+
+            const start = () => {
+              if (!window.turnstile) {
+                setTimeout(start, 50);
+                return;
+              }
+              if (widgetId !== null) {
+                window.turnstile.reset(widgetId);
+                return;
+              }
+              widgetId = window.turnstile.render("#cf-turnstile-box", {
+                sitekey: SITE_KEY,
+                appearance: "interaction-only",
+                callback: (token) => {
+                  cleared = true;
+                  inflight = null;
+                  const done = resolveCurrent;
+                  resolveCurrent = rejectCurrent = null;
+                  done?.(token);
+                },
+                "error-callback": (code) => {
+                  inflight = null;
+                  const fail = rejectCurrent;
+                  resolveCurrent = rejectCurrent = null;
+                  fail?.(new Error("Turnstile error: " + code));
+                },
+                "expired-callback": () => {
+                  cleared = false;
+                  if (widgetId !== null) window.turnstile.reset(widgetId);
+                },
+              });
+            };
+
+            start();
+          });
+
+          return inflight;
+        };
+
+        // Chạy sẵn ngay khi load trang để hạn chế thời gian chờ của VideoPlayer
+        window.__ensureClearance();
+      })();
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
-  <script
-  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-  async
-  defer
-></script>
-
-<!-- Khung chứa widget: ẩn hoàn toàn với người dùng thật nhờ interaction-only -->
-<div id="cf-turnstile-box"></div>
-
-<script>
-  const SITE_KEY = "0x4AAAAAAHDmhDXNszX2c_CB";
-  let widgetId = null;
-
-  function ensureClearance() {
-    return new Promise((resolve, reject) => {
-      const render = () => {
-        if (widgetId !== null) {
-          window.turnstile.reset(widgetId);
-          return;
-        }
-        widgetId = window.turnstile.render("#cf-turnstile-box", {
-          sitekey: SITE_KEY,
-          appearance: "interaction-only", // Ẩn với user thật, chỉ hiện nếu bị nghi bot
-          callback: (token) => {
-            // Lúc này Cloudflare đã set xong cookie cf_clearance cho .tnflow.shop
-            // (Khuyến nghị) Gửi token về backend gọi Siteverify nếu cần kiểm soát session/analytics
-            resolve(token);
-          },
-          "error-callback": (code) => reject(new Error("Turnstile error: " + code)),
-          "expired-callback": () => {
-            // Tự làm mới ngầm nếu token hết hạn
-            window.turnstile.reset(widgetId);
-          },
-        });
-      };
-
-      if (window.turnstile) render();
-      else window.addEventListener("load", render, { once: true });
-    });
-  }
-
-  // Khởi chạy trước khi render ảnh
-  ensureClearance().then(() => {
-    // Bật state cho phép render <img src="https://photos.tnflow.shop/photos/...">
-    loadGalleryImages();
-  });
-</script>
 </html>
