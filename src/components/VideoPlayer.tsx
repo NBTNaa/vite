@@ -43,14 +43,7 @@
 import { useEffect, useRef } from "react";
 import { attachPackedHlsPlayer } from "./hls-segment-loader";
 
-declare global {
-  interface Window {
-    __ensureClearance?: (force?: boolean) => Promise<unknown>;
-  }
-}
-
 interface VideoPlayerProps {
-  /** Đường dẫn tới master.m3u8 hoặc playlist.m3u8 */
   src: string;
 }
 
@@ -61,25 +54,14 @@ export function VideoPlayer({ src }: VideoPlayerProps) {
     const video = videoRef.current;
     if (!video || !src) return;
 
-    let cancelled = false;
     let hls: ReturnType<typeof attachPackedHlsPlayer> | null = null;
-
-    const init = async () => {
-      try {
-        if (window.__ensureClearance) {
-          await window.__ensureClearance();
-        }
-        if (cancelled) return;
-        hls = attachPackedHlsPlayer(video, src);
-      } catch (err) {
-        console.error("[VideoPlayer]", err);
-      }
-    };
-
-    init();
+    try {
+      hls = attachPackedHlsPlayer(video, src);
+    } catch (err) {
+      console.error("[VideoPlayer]", err);
+    }
 
     return () => {
-      cancelled = true;
       hls?.destroy();
     };
   }, [src]);

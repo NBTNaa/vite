@@ -5,6 +5,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>vite</title>
+    <link rel="preconnect" href="https://photos.tnflow.shop" crossorigin />
+    <link rel="preconnect" href="https://challenges.cloudflare.com" />
     <script
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
       async
@@ -18,14 +20,29 @@
     <script>
       (() => {
         const SITE_KEY = "0x4AAAAAAHDmhDXNszX2c_CB";
+        const STORAGE_KEY = "cf_clearance_ts";
+        // Đặt nhỏ hơn Challenge Passage 5-10 phút (vd: Challenge Passage 4 tiếng -> để 230 phút; mặc định 30 phút -> để 25 phút)
+        const CLEARANCE_TTL_MS = 25 * 60 * 1000;
+
         let widgetId = null;
         let inflight = null;
-        let cleared = false;
         let resolveCurrent = null;
         let rejectCurrent = null;
 
+        function isFresh() {
+          try {
+            const ts = Number(localStorage.getItem(STORAGE_KEY) || 0);
+            return ts > 0 && Date.now() - ts < CLEARANCE_TTL_MS;
+          } catch {
+            return false;
+          }
+        }
+
         window.__ensureClearance = function (force = false) {
-          if (cleared && !force) return Promise.resolve();
+          if (!force && isFresh()) return Promise.resolve();
+          if (force) {
+            try { localStorage.removeItem(STORAGE_KEY); } catch {}
+          }
           if (inflight) return inflight;
 
           inflight = new Promise((resolve, reject) => {
@@ -34,7 +51,7 @@
 
             const start = () => {
               if (!window.turnstile) {
-                setTimeout(start, 50);
+                setTimeout(start, 30);
                 return;
               }
               if (widgetId !== null) {
@@ -45,7 +62,7 @@
                 sitekey: SITE_KEY,
                 appearance: "interaction-only",
                 callback: (token) => {
-                  cleared = true;
+                  try { localStorage.setItem(STORAGE_KEY, String(Date.now())); } catch {}
                   inflight = null;
                   const done = resolveCurrent;
                   resolveCurrent = rejectCurrent = null;
@@ -58,8 +75,7 @@
                   fail?.(new Error("Turnstile error: " + code));
                 },
                 "expired-callback": () => {
-                  cleared = false;
-                  if (widgetId !== null) window.turnstile.reset(widgetId);
+                  try { localStorage.removeItem(STORAGE_KEY); } catch {}
                 },
               });
             };
@@ -70,8 +86,8 @@
           return inflight;
         };
 
-        // Chạy sẵn ngay khi load trang để hạn chế thời gian chờ của VideoPlayer
-        window.__ensureClearance();
+        // Chỉ chạy trước khi chưa có cookie còn hạn (F5 / chuyển tập sẽ bỏ qua hoàn toàn)
+        if (!isFresh()) window.__ensureClearance();
       })();
     </script>
 
