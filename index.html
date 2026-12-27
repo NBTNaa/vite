@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>vite</title>
-    <link rel="preconnect" href="https://photos.tnflow.shop" crossorigin />
+    <link rel="preconnect" href="https://photos.tnflow.shop" />
     <link rel="preconnect" href="https://challenges.cloudflare.com" />
     <script
       src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
@@ -21,7 +21,7 @@
       (() => {
         const SITE_KEY = "0x4AAAAAAHDmhDXNszX2c_CB";
         const STORAGE_KEY = "cf_clearance_ts";
-        // Đặt nhỏ hơn Challenge Passage 5-10 phút (vd: Challenge Passage 4 tiếng -> để 230 phút; mặc định 30 phút -> để 25 phút)
+        // Đặt nhỏ hơn Challenge Passage 5-10 phút (mặc định 30 phút -> 25 * 60 * 1000; nếu nâng lên 4 tiếng -> 230 * 60 * 1000)
         const CLEARANCE_TTL_MS = 25 * 60 * 1000;
 
         let widgetId = null;
@@ -41,7 +41,9 @@
         window.__ensureClearance = function (force = false) {
           if (!force && isFresh()) return Promise.resolve();
           if (force) {
-            try { localStorage.removeItem(STORAGE_KEY); } catch {}
+            try {
+              localStorage.removeItem(STORAGE_KEY);
+            } catch {}
           }
           if (inflight) return inflight;
 
@@ -60,9 +62,10 @@
               }
               widgetId = window.turnstile.render("#cf-turnstile-box", {
                 sitekey: SITE_KEY,
-                appearance: "interaction-only",
                 callback: (token) => {
-                  try { localStorage.setItem(STORAGE_KEY, String(Date.now())); } catch {}
+                  try {
+                    localStorage.setItem(STORAGE_KEY, String(Date.now()));
+                  } catch {}
                   inflight = null;
                   const done = resolveCurrent;
                   resolveCurrent = rejectCurrent = null;
@@ -75,7 +78,9 @@
                   fail?.(new Error("Turnstile error: " + code));
                 },
                 "expired-callback": () => {
-                  try { localStorage.removeItem(STORAGE_KEY); } catch {}
+                  try {
+                    localStorage.removeItem(STORAGE_KEY);
+                  } catch {}
                 },
               });
             };
@@ -86,7 +91,6 @@
           return inflight;
         };
 
-        // Chỉ chạy trước khi chưa có cookie còn hạn (F5 / chuyển tập sẽ bỏ qua hoàn toàn)
         if (!isFresh()) window.__ensureClearance();
       })();
     </script>
