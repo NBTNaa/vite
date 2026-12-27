@@ -15,14 +15,13 @@
   </head>
   <body>
     <div id="root"></div>
-    <div id="cf-turnstile-box"></div>
-
+    <!-- <div id="cf-turnstile-box"></div>
     <script>
       (() => {
         const SITE_KEY = "0x4AAAAAAHDmhDXNszX2c_CB";
         const STORAGE_KEY = "cf_clearance_ts";
         // Đặt nhỏ hơn Challenge Passage 5-10 phút (mặc định 30 phút -> 25 * 60 * 1000; nếu nâng lên 4 tiếng -> 230 * 60 * 1000)
-        const CLEARANCE_TTL_MS = 25 * 60 * 1000;
+        const CLEARANCE_TTL_MS = 230 * 60 * 1000;
 
         let widgetId = null;
         let inflight = null;
@@ -93,7 +92,7 @@
 
         if (!isFresh()) window.__ensureClearance();
       })();
-    </script>
+    </script> -->
 
     <script type="module" src="/src/main.tsx"></script>
   </body>
